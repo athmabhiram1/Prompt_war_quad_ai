@@ -4,8 +4,17 @@
 > scammer talking, extracts their evidence, and drafts the complaint — so the
 > scared user never has to speak to them.
 
-**Live demo:** _add Vercel production URL after deploy_
+**Live demo:** https://bouncer-omega.vercel.app
 **Track:** PromptWars x Quad Bengaluru 2026 — Fraud Shield: Fighting AI-Powered Scams
+
+[![Tests](https://img.shields.io/badge/tests-34%20passing-brightgreen)](#testing)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](tsconfig.json)
+[![Vercel](https://img.shields.io/badge/deployed-Vercel-black)](https://bouncer-omega.vercel.app)
+
+**Try it in 30 seconds:** open the live demo → "Play scripted demo" (digital
+arrest) → Rao answers, extracts the scammer's UPI + case ID, predicts their
+next move → "End call & file complaint" → ready-to-file NCRP packet +
+receipt. No mic or API key needed to try it.
 
 ## The problem
 
