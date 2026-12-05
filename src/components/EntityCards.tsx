@@ -1,48 +1,52 @@
-import { ENTITY_LABELS, type Entity } from "../lib/types";
+import { ENTITY_LABELS } from "../lib/types";
+import type { Entity, EntityKind } from "../lib/types";
+import { card } from "./ui";
 
-interface Props {
-  entities: Entity[];
+export const KEY_KINDS: readonly EntityKind[] = ["case_id", "upi", "account", "amount", "callback"];
+
+export function summarizeEvidence(entities: Entity[]): { found: number; missing: EntityKind[] } {
+  const present = new Set(entities.map((e) => e.kind));
+  return {
+    found: KEY_KINDS.filter((k) => present.has(k)).length,
+    missing: KEY_KINDS.filter((k) => !present.has(k)),
+  };
 }
 
-const KNOWN_TARGETS = 6;
-
-/** Evidence pulled out of the caller's own words, filling in live. */
-export function EntityCards({ entities }: Props) {
+export function EntityCards({ entities }: { entities: Entity[] }) {
+  const { found, missing } = summarizeEvidence(entities);
   return (
-    <section aria-labelledby="evidence-heading">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2
-          id="evidence-heading"
-          className="text-sm font-bold tracking-[0.18em] text-ink-300 uppercase"
-        >
-          Evidence captured
+    <section aria-labelledby="evidence-heading" className={`${card} p-6`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="evidence-heading" className="font-display text-xl font-bold text-ink">
+          Evidence collected
         </h2>
-        <p className="text-sm text-ink-300" aria-live="polite">
-          {entities.length} of {KNOWN_TARGETS}+ clues
+        <p className="text-[0.875rem] text-muted">
+          {found} of {KEY_KINDS.length} key clues
         </p>
       </div>
-      {entities.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-white/20 p-5 text-[0.95rem] text-ink-300">
-          Nothing extracted yet. Rao will ask the caller to repeat names, numbers and IDs —
-          every detail lands here.
-        </p>
-      ) : (
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {entities.map((entity) => (
-            <li
-              key={`${entity.kind}:${entity.value}`}
-              className="rise rounded-xl border border-white/10 bg-white/5 p-3"
-            >
-              <p className="text-xs font-bold tracking-widest text-saffron-400 uppercase">
-                {ENTITY_LABELS[entity.kind]}
-              </p>
-              <p className="mt-1 break-all font-mono text-[1rem] font-bold text-white">
-                {entity.value}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="mt-4 grid grid-cols-2 gap-3">
+        {entities.map((e) => (
+          <li
+            key={`${e.kind}-${e.value}`}
+            className="anim-stamp min-w-0 rounded-[8px] border border-ink/15 bg-paper p-3"
+          >
+            <p className="flex items-center gap-2 text-[0.8125rem] text-muted">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-ochre" />
+              {ENTITY_LABELS[e.kind]}
+            </p>
+            <p className="mt-1 font-mono text-[0.9375rem] break-all text-ink">{e.value}</p>
+          </li>
+        ))}
+        {missing.map((kind) => (
+          <li
+            key={`missing-${kind}`}
+            className="min-w-0 rounded-[8px] border border-dashed border-ink/25 p-3"
+          >
+            <p className="text-[0.8125rem] text-muted">{ENTITY_LABELS[kind]}</p>
+            <p className="mt-1 text-[0.875rem] text-muted">Waiting for caller…</p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

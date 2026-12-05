@@ -128,6 +128,13 @@ export interface Suspect {
   amount?: string;
 }
 
+export interface NcrpDetails {
+  category: "Online Financial Fraud" | "Other Cyber Crime";
+  bank?: string;
+  transactionId?: string;
+  amount?: string;
+}
+
 export interface Complaint {
   /** Draft reference, NCRP-2026-XXXXX (demo). */
   id: string;
@@ -145,6 +152,10 @@ export interface Complaint {
   transcript: Turn[];
   entities: Entity[];
   legal: string[];
+  /** Set by the victim on the packet screen. Routes to NCRP (true) or Chakshu (false). */
+  lostMoney?: boolean;
+  /** NCRP financial-fraud fields, filled only when money was lost. */
+  ncrp?: NcrpDetails;
   actions: { chakshu: boolean; familyAlert: boolean; helpline1930: boolean };
   status: "draft" | "filed_demo";
   ack?: string;

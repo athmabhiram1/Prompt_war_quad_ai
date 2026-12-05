@@ -1,199 +1,225 @@
 import { DEMO_SCRIPTS } from "../lib/demoScripts";
+import { HeroCall } from "./HeroCall";
+import { Brand, btnPrimary, card, Icon, linkText, ScamTag, Switch } from "./ui";
 
-interface Props {
+const STATS = [
+  { value: "22,151", label: "digital-arrest complaints in 2026" },
+  { value: "₹850 crore", label: "lost to digital-arrest scams in 2026" },
+  { value: "~7 min", label: "of a scammer's time wasted per call in one AI-granny experiment" },
+] as const;
+
+const STEPS = [
+  { title: "Answer", icon: "phone", text: "Rao picks up unknown numbers politely. Known contacts still ring through to you." },
+  { title: "Waste", icon: "clock", text: "He asks the caller to repeat, spell and slow down. The timer keeps climbing." },
+  { title: "Extract", icon: "shield", text: "Every case ID, UPI handle, amount and callback number is logged as evidence." },
+  { title: "File", icon: "document", text: "A complaint packet with transcript, suspect table and legal sections is drafted for you." },
+] as const;
+
+const LIMITS = [
+  {
+    title: "No real FIR is filed",
+    text: "The receipt is a labelled demo. The evidence packet is real and ready to paste into the official portal.",
+  },
+  {
+    title: "No voice-clone verdicts",
+    text: "Bouncer does not guess whether a voice is synthetic. Rao asks for the family safe word.",
+  },
+  {
+    title: "No promise of safety",
+    text: "We say “This matches a known scam pattern.” We never say a call is harmless.",
+  },
+] as const;
+
+const SECTION = "mx-auto w-full max-w-[1200px] px-5 md:px-8";
+
+export function Landing({
+  shieldOn,
+  onToggleShield,
+  onAnswer,
+}: {
   shieldOn: boolean;
-  onToggleShield: () => void;
+  onToggleShield: (next: boolean) => void;
   onAnswer: (scriptId: string) => void;
-}
-
-const CARD_STYLES = [
-  "border-alarm-600/50 bg-alarm-600/10",
-  "border-saffron-600/60 bg-saffron-500/10",
-  "border-leaf-600/50 bg-leaf-600/10",
-  "border-ink-950 bg-cream-200",
-];
-
-function ShieldMark({ on, interactive }: { on: boolean; interactive?: boolean }) {
+}) {
   return (
-    <span
-      aria-hidden="true"
-      className={[
-        "relative inline-flex h-24 w-24 items-center justify-center rounded-[2rem] transition-colors",
-        on ? "bg-ink-950" : "bg-ink-800",
-      ].join(" ")}
-    >
-      <svg viewBox="0 0 64 64" className="h-14 w-14" fill="none" role="presentation">
-        <path
-          d="M32 4 56 12v16c0 14-10.5 24.5-24 32C18.5 52.5 8 42 8 28V12L32 4Z"
-          fill={on ? "#f5910a" : "#2a3548"}
-          stroke={on ? "#0a0f1c" : "#5b6b82"}
-          strokeWidth="2.5"
-        />
-        <path
-          d="M22 31.5 29 38.5 43 24"
-          stroke={on ? "#0a0f1c" : "#5b6b82"}
-          strokeWidth="4.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span
-        className={[
-          "absolute -right-2 -bottom-2 h-7 w-7 rounded-full border-4 border-cream-100",
-          on ? "bg-leaf-600" : "bg-ink-500",
-          interactive ? "" : "live-dot",
-        ].join(" ")}
-      />
-    </span>
-  );
-}
-
-export function Landing({ shieldOn, onToggleShield, onAnswer }: Props) {
-  return (
-    <div className="min-h-screen bg-cream-100 text-ink-950">
+    <div className="min-h-screen bg-paper pb-[88px] text-ink md:pb-0">
       <a
         href="#demo-calls"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-ink-950 focus:px-4 focus:py-3 focus:font-bold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[12px] focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold focus:shadow-raised"
       >
         Skip to demo calls
       </a>
 
-      {/* Top bar */}
-      <header className="border-b-2 border-ink-950/10">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <p className="flex items-center gap-3 font-display text-2xl font-black tracking-tight">
-            <ShieldMark on={shieldOn} />
-            Bouncer
-          </p>
-          <button
-            type="button"
-            onClick={onToggleShield}
-            aria-pressed={shieldOn}
-            aria-label={shieldOn ? "Turn the call shield off" : "Turn the call shield on"}
-            className="min-h-[3rem] rounded-full border-2 border-ink-950 bg-cream-50 px-6 py-2 text-lg font-black shadow-[4px_4px_0_#0a0f1c] transition hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[3px_3px_0_#0a0f1c]"
-          >
-            Shield {shieldOn ? "ON" : "OFF"}
-          </button>
+      <header className="sticky top-0 z-20 border-b border-ink/15 bg-paper">
+        <div className={`${SECTION} flex h-14 items-center justify-between md:h-[72px]`}>
+          <a href="#top" className="inline-flex min-h-11 items-center">
+            <Brand />
+          </a>
+          <div className="flex items-center gap-4 whitespace-nowrap md:gap-6">
+            <span className="hidden sm:block">
+              <a href="#how-it-works" className={linkText}>
+                How it works
+              </a>
+            </span>
+            <Switch
+              checked={shieldOn}
+              onChange={onToggleShield}
+              label="Call shield"
+              onText="Shield ON"
+              offText="Shield OFF"
+            />
+          </div>
         </div>
       </header>
 
-      <main>
-        {/* Hero */}
-        <section aria-labelledby="hero-heading" className="mx-auto max-w-6xl px-4 pt-12 pb-8 sm:px-6 sm:pt-16">
-          <p className="inline-block rounded-full border-2 border-ink-950 bg-saffron-400 px-4 py-1 text-sm font-black tracking-widest uppercase">
-            Fraud shield · live demo
-          </p>
-          <h1
-            id="hero-heading"
-            className="mt-5 max-w-3xl font-display text-5xl leading-[1.02] font-black tracking-tight sm:text-6xl"
-          >
-            Bouncer answers, so your mother never has to.
-          </h1>
-          <p className="mt-5 max-w-2xl text-xl leading-relaxed">
-            Unknown callers get <strong>Rao, 68</strong> — polite, hard of hearing, and very
-            good at keeping scammers talking. While they talk, Bouncer extracts their case
-            numbers, UPI IDs and callback numbers, then drafts the complaint for you.
-          </p>
-          <dl className="mt-8 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-3">
-            {[
-              ["22,151", "digital-arrest complaints in 2026"],
-              ["₹850 cr", "lost to digital arrest in 2026"],
-              ["7 min", "average scammer time wasted per call"],
-            ].map(([stat, label]) => (
-              <div key={label} className="rounded-2xl border-2 border-ink-950 bg-cream-50 p-4 shadow-[4px_4px_0_#0a0f1c]">
-                <dt className="order-2 mt-1 text-[0.95rem] leading-snug font-medium">{label}</dt>
-                <dd className="order-1 font-display text-4xl font-black text-alarm-600">{stat}</dd>
+      <main id="top">
+        <section className={`${SECTION} grid items-center gap-10 py-10 md:py-16 lg:min-h-[640px] lg:grid-cols-12 lg:gap-8`}>
+          <div className="flex flex-col items-start gap-6 lg:col-span-6">
+            <h1
+              tabIndex={-1}
+              className="anim-rise font-display text-[36px] font-bold leading-[1.05] outline-none lg:text-[64px]"
+              style={{ animationDelay: "0ms" }}
+            >
+              Bouncer answers, so your family never has to.
+            </h1>
+            <p
+              className="anim-rise max-w-prose text-[1.125rem] text-muted"
+              style={{ animationDelay: "80ms" }}
+            >
+              Unknown callers get Rao, 68, polite and hard of hearing. While he keeps them talking, Bouncer collects
+              their case numbers, UPI IDs and callback numbers, then drafts your complaint.
+            </p>
+            <div
+              className="anim-rise flex w-full flex-col gap-3 md:w-auto md:flex-row md:items-center md:gap-6"
+              style={{ animationDelay: "160ms" }}
+            >
+              <a href="#demo-calls" className={`${btnPrimary} min-h-14 w-full md:min-h-12 md:w-auto`}>
+                Try a demo call
+              </a>
+              <a href="#how-it-works" className={`${linkText} justify-center`}>
+                How it works
+              </a>
+            </div>
+            <p className="text-[0.875rem] text-muted">Demo only. No real calls, no real data.</p>
+          </div>
+          <div className="lg:col-span-6">
+            <HeroCall />
+          </div>
+        </section>
+
+        <section className={SECTION} aria-label="Why this matters">
+          <dl className="grid divide-y divide-ink/15 border-y border-ink/15 md:grid-cols-3 md:divide-x md:divide-y-0">
+            {STATS.map((s) => (
+              <div
+                key={s.value}
+                className="flex items-center justify-between gap-4 py-5 md:flex-col md:items-start md:justify-start md:gap-1 md:px-8 md:py-8 md:first:pl-0 md:last:pr-0"
+              >
+                <dd className="order-1 shrink-0 font-display text-[1.75rem] font-bold leading-tight md:text-[2.25rem]">
+                  {s.value}
+                </dd>
+                <dt className="order-2 max-w-[60%] text-right text-[0.9375rem] text-muted md:max-w-none md:text-left">
+                  {s.label}
+                </dt>
               </div>
             ))}
           </dl>
         </section>
 
-        {/* Demo calls */}
-        <section
-          id="demo-calls"
-          aria-labelledby="demo-heading"
-          className="border-y-2 border-ink-950 bg-ink-950 py-12 text-white"
-        >
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2 id="demo-heading" className="font-display text-4xl font-black">
-              Try a demo call
-            </h2>
-            <p className="mt-2 max-w-2xl text-lg text-ink-300">
-              Pick a scam. Bouncer answers, wastes the caller's time, and builds the evidence
-              file. Every run works with no microphone and no API key.
+        <section id="demo-calls" aria-labelledby="demo-heading" className={`${SECTION} scroll-mt-20 py-14 md:py-20`}>
+          <h2 id="demo-heading" className="text-[1.75rem] font-bold md:text-[2.5rem]">
+            Try a demo call
+          </h2>
+          <p className="mt-3 max-w-prose text-muted">
+            Pick a scam. Rao answers, keeps the caller busy and logs every clue.
+          </p>
+          {!shieldOn && (
+            <p role="status" className="mt-4 font-semibold text-ink">
+              Turn the shield on to try a demo call.
             </p>
-            <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {DEMO_SCRIPTS.map((script, i) => (
-                <li key={script.id}>
-                  <article
-                    className={[
-                      "flex h-full flex-col rounded-2xl border-2 p-6 text-ink-950",
-                      CARD_STYLES[i % CARD_STYLES.length],
-                    ].join(" ")}
-                  >
-                    <p className="text-sm font-black tracking-widest uppercase opacity-70">
-                      {script.minutes} · {script.scammerLines.length} scammer lines
-                    </p>
-                    <h3 className="mt-1 font-display text-3xl font-black">{script.title}</h3>
-                    <p className="mt-2 flex-1 text-lg leading-snug">{script.teaser}</p>
-                    <button
-                      type="button"
-                      onClick={() => onAnswer(script.id)}
-                      className="mt-5 min-h-[3.25rem] rounded-xl bg-ink-950 px-6 py-3 text-lg font-black text-white transition hover:bg-ink-800"
-                    >
-                      Answer for me
-                    </button>
-                  </article>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-6 text-[0.95rem] text-ink-300">
-              Demo only. No real calls, no real data. Recording disclosure plays on every call:
-              “This call may be recorded for fraud prevention.”
-            </p>
+          )}
+          <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {DEMO_SCRIPTS.map((script) => (
+              <article
+                key={script.id}
+                className={`${card} flex h-full flex-col items-start gap-3 p-6 transition duration-200 hover:-translate-y-0.5 hover:border-ink focus-within:border-ink`}
+              >
+                <ScamTag>{`${script.scammerLines.length} lines · ${script.minutes}`}</ScamTag>
+                <h3 className="font-display text-[1.25rem] font-bold">{script.title}</h3>
+                <p className="flex-1 text-muted">{script.teaser}</p>
+                <button
+                  type="button"
+                  disabled={!shieldOn}
+                  onClick={() => onAnswer(script.id)}
+                  aria-label={`Answer for me: ${script.title} demo call`}
+                  className={`${btnPrimary} mt-2 w-full`}
+                >
+                  Answer for me
+                </button>
+              </article>
+            ))}
           </div>
+          <p className="mt-6 max-w-prose text-[0.875rem] text-muted">
+            No microphone needed. Works without an API key. Every call opens with: “This call may be recorded for
+            fraud prevention.”
+          </p>
         </section>
 
-        {/* How it works */}
-        <section aria-labelledby="how-heading" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <h2 id="how-heading" className="font-display text-4xl font-black">
+        <section id="how-it-works" aria-labelledby="how-heading" className={`${SECTION} scroll-mt-20 pb-14 md:pb-20`}>
+          <h2 id="how-heading" className="text-[1.75rem] font-bold md:text-[2.5rem]">
             How Bouncer works
           </h2>
-          <ol className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ["1 · Answer", "Unknown numbers ring Rao, never you. Known contacts ring through."],
-              ["2 · Waste", "Rao keeps asking them to repeat, spell and slow down. The timer climbs."],
-              ["3 · Extract", "Case IDs, officer names, UPI IDs, accounts and callbacks land as evidence."],
-              ["4 · File", "One tap drafts the complaint packet with transcript, suspect table and legal sections."],
-            ].map(([title, body]) => (
-              <li key={title} className="rounded-2xl border-2 border-ink-950 bg-cream-50 p-5 shadow-[4px_4px_0_#0a0f1c]">
-                <h3 className="font-display text-2xl font-black">{title}</h3>
-                <p className="mt-2 leading-relaxed">{body}</p>
+          <ol className="relative mt-10 flex flex-col gap-8 md:grid md:grid-cols-4 md:gap-6">
+            <span
+              aria-hidden="true"
+              className="absolute left-[24px] top-6 hidden h-px bg-ink/15 md:block md:left-[12.5%] md:right-[12.5%]"
+            />
+            <span aria-hidden="true" className="absolute bottom-6 left-6 top-6 w-px bg-ink/15 md:hidden" />
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="relative flex gap-4 md:flex-col md:items-center md:text-center">
+                <span className="relative z-10 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-ink/15 bg-surface text-green">
+                  <span className="font-mono font-bold md:hidden">{i + 1}</span>
+                  <Icon name={s.icon} className="hidden h-6 w-6 md:block" />
+                </span>
+                <div>
+                  <h3 className="font-display text-[1.25rem] font-bold">{s.title}</h3>
+                  <p className="mt-1 text-muted">{s.text}</p>
+                </div>
               </li>
             ))}
           </ol>
-          <div className="mt-8 rounded-2xl border-2 border-dashed border-ink-950/40 p-6">
-            <h3 className="text-xl font-black">What Bouncer does not do</h3>
-            <ul className="mt-3 list-disc space-y-2 pl-6 text-lg">
-              <li>No real FIR is filed — the receipt is a labelled demo; the packet drafts the real filing.</li>
-              <li>No voice-clone verdicts — for a “family emergency” call, Rao asks for the family safe word.</li>
-              <li>No promises of safety — we say “matches a known scam pattern”, never “100% safe”.</li>
+        </section>
+
+        <section aria-labelledby="limits-heading" className={`${SECTION} pb-14 md:pb-20`}>
+          <div className={`${card} p-6 md:p-8`}>
+            <h2 id="limits-heading" className="text-[1.5rem] font-bold md:text-[2rem]">
+              What Bouncer does not do
+            </h2>
+            <ul className="mt-6 grid divide-y divide-ink/15 md:grid-cols-3 md:divide-x md:divide-y-0">
+              {LIMITS.map((l) => (
+                <li key={l.title} className="py-4 md:px-6 md:py-0 md:first:pl-0 md:last:pr-0">
+                  <p className="font-bold">{l.title}</p>
+                  <p className="mt-1 text-muted">{l.text}</p>
+                </li>
+              ))}
             </ul>
           </div>
         </section>
       </main>
 
-      <footer className="border-t-2 border-ink-950/10 py-8">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <p className="text-lg font-bold">
+      <footer className="border-t border-ink/15">
+        <div className={`${SECTION} flex flex-col gap-2 py-8 md:flex-row md:items-center md:justify-between`}>
+          <p className="text-[0.875rem] text-muted">Demo prototype. Not an official government service.</p>
+          <p className="hidden font-display text-[1.125rem] font-bold md:block">
             Detection is a warning. Bouncer is a shield.
-          </p>
-          <p className="mt-1">
-            Every minute a scammer spends with Bouncer is a minute they don't spend on your
-            mother. Demo prototype — not an official government document.
           </p>
         </div>
       </footer>
+
+      <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-ink/15 bg-paper px-5 pt-3 md:hidden">
+        <a href="#demo-calls" className={`${btnPrimary} w-full`}>
+          Try a demo call
+        </a>
+      </div>
     </div>
   );
 }

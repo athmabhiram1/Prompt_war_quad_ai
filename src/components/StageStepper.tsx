@@ -1,57 +1,85 @@
-import { STAGES, STAGE_LABELS, type Stage } from "../lib/types";
+import { useEffect, useRef } from "react";
+import { STAGES, STAGE_LABELS } from "../lib/types";
+import type { Stage } from "../lib/types";
+import { card } from "./ui";
 
 interface Props {
   current: Stage | null;
   reached: Stage[];
+  variant?: "bar" | "strip";
 }
 
-const DANGER_FROM: Record<Stage, boolean> = {
-  contact: false,
-  authority: false,
-  case: false,
-  fear: true,
-  isolation: true,
-  urgency: true,
-  extraction: true,
-  payment: true,
-};
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
-/** Stage stepper. Current step gets aria-current="step". */
-export function StageStepper({ current, reached }: Props) {
-  const activeIndex = current ? STAGES.indexOf(current) : -1;
+export function StageStepper({ current, reached, variant = "bar" }: Props) {
+  const currentIndex = current ? STAGES.indexOf(current) : -1;
+  const activeRef = useRef<HTMLLIElement>(null);
+
+  useEffect(() => {
+    if (variant !== "strip") return;
+    activeRef.current?.scrollIntoView({
+      inline: "center",
+      block: "nearest",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+  }, [current, variant]);
+
+  if (variant === "strip") {
+    return (
+      <nav aria-label="Scam stage" className="border-b border-ink/15 bg-paper">
+        <div tabIndex={0} role="region" aria-label="Scam stages, scrollable" className="scroll-thin overflow-x-auto">
+          <ol className="flex gap-2 px-4 py-3">
+          {STAGES.map((stage, i) => {
+            const isCurrent = stage === current;
+            const isReached = reached.includes(stage) || i < currentIndex;
+            const cls = isCurrent
+              ? "bg-vermilion text-surface font-semibold"
+              : isReached
+                ? "bg-vermilion/15 text-ink border border-vermilion/40"
+                : "border border-ink/15 text-muted";
+            return (
+              <li
+                key={stage}
+                ref={isCurrent ? activeRef : undefined}
+                aria-current={isCurrent ? "step" : undefined}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[0.875rem] whitespace-nowrap ${cls}`}
+              >
+                {i + 1}. {STAGE_LABELS[stage]}
+              </li>
+            );
+          })}
+        </ol>
+        </div>
+      </nav>
+    );
+  }
+
   return (
-    <section aria-labelledby="stage-heading">
-      <h2
-        id="stage-heading"
-        className="mb-3 text-sm font-bold tracking-[0.18em] text-ink-300 uppercase"
-      >
-        Scam playbook
-      </h2>
-      <ol className="flex flex-wrap gap-2" aria-label="Scam stages detected">
+    <section aria-labelledby="stage-heading" className={`${card} p-6`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="stage-heading" className="font-display text-xl font-bold text-ink">
+          Scam stage
+        </h2>
+        {current ? (
+          <p className="font-semibold text-vermilion">
+            Stage {currentIndex + 1} of {STAGES.length}: {STAGE_LABELS[current]}
+          </p>
+        ) : (
+          <p className="text-muted">Listening…</p>
+        )}
+      </div>
+      <ol className="mt-4 grid grid-cols-8 gap-2">
         {STAGES.map((stage, i) => {
           const isCurrent = stage === current;
-          const isPast = reached.includes(stage) && !isCurrent;
-          const isDone = i <= activeIndex;
+          const isReached = reached.includes(stage) || i < currentIndex;
+          const bar = isCurrent ? "bg-vermilion" : isReached ? "bg-vermilion/40" : "bg-ink/15";
+          const label = isCurrent ? "font-semibold text-vermilion" : isReached ? "text-ink" : "text-muted";
           return (
-            <li key={stage}>
-              <span
-                aria-current={isCurrent ? "step" : undefined}
-                className={[
-                  "inline-flex min-h-[2.75rem] items-center gap-2 rounded-full border px-4 py-2 text-[0.95rem] font-bold",
-                  isCurrent
-                    ? DANGER_FROM[stage]
-                      ? "border-alarm-600 bg-alarm-600 text-white"
-                      : "border-saffron-500 bg-saffron-500 text-ink-950"
-                    : isPast || isDone
-                      ? "border-saffron-500/60 bg-saffron-500/10 text-saffron-400"
-                      : "border-white/15 bg-white/5 text-ink-300",
-                ].join(" ")}
-              >
-                <span aria-hidden="true" className="text-xs font-black">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                {STAGE_LABELS[stage]}
-              </span>
+            <li key={stage} aria-current={isCurrent ? "step" : undefined} className="flex flex-col gap-2">
+              <span aria-hidden="true" className={`h-2 rounded-full ${bar}`} />
+              <span className={`text-[0.75rem] leading-tight ${label}`}>{STAGE_LABELS[stage]}</span>
             </li>
           );
         })}

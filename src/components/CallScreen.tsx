@@ -1,37 +1,66 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import type { CallState } from "../hooks/useCall";
 import { formatElapsed } from "../hooks/useCall";
 import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
 import { transcribeAudio } from "../lib/api";
 import { DEMO_SCRIPTS } from "../lib/demoScripts";
-import { EntityCards } from "./EntityCards";
+import { ENTITY_LABELS } from "../lib/types";
+import { EntityCards, KEY_KINDS, summarizeEvidence } from "./EntityCards";
 import { PredictionCard } from "./PredictionCard";
 import { StageStepper } from "./StageStepper";
 import { Transcript } from "./Transcript";
+import { DEMO_CALLER, EvidenceChip, Icon, btnDanger, btnPrimary, btnSecondary, card, linkText } from "./ui";
 
 interface Props {
   call: CallState;
-  onEndCall: () => void; // → complaint packet
-  onHangUp: () => void; // → landing
+  onEndCall: () => void;
+  onHangUp: () => void;
 }
 
 const MAX_RECORD_MS = 25000;
+const DESKTOP_QUERY = "(min-width: 1024px)";
+
+function subscribeDesktop(cb: () => void): () => void {
+  const mq = window.matchMedia(DESKTOP_QUERY);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+
+function useIsDesktop(): boolean {
+  return useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => false,
+  );
+}
+
+function reducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 export function CallScreen({ call, onEndCall, onHangUp }: Props) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const recordTimer = useRef<number | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const recognition = useSpeechRecognition();
+  const desktop = useIsDesktop();
 
   const { phase, result } = call;
   const thinking = phase === "thinking";
+  const finished = phase === "wrapup" || phase === "ended";
+  const entities = result?.entities ?? [];
 
   useEffect(() => {
-    transcriptEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    transcriptEndRef.current?.scrollIntoView({
+      behavior: reducedMotion() ? "auto" : "smooth",
+      block: "nearest",
+    });
   }, [call.transcript.length, thinking]);
 
   useEffect(
@@ -100,7 +129,6 @@ export function CallScreen({ call, onEndCall, onHangUp }: Props) {
     if (text) {
       await handleVoiceResult(text);
     } else {
-      // Server STT failed → Web Speech fallback.
       await fallbackToRecognition();
     }
   }
@@ -130,247 +158,345 @@ export function CallScreen({ call, onEndCall, onHangUp }: Props) {
   }
 
   const recording = call.voiceState === "recording";
+  const voiceBusy = call.voiceState === "transcribing" || call.voiceState === "speech";
   const busy = sending || thinking;
 
-  return (
-    <div className="min-h-screen bg-ink-950 text-white">
-      <a
-        href="#scammer-input"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-saffron-500 focus:px-4 focus:py-3 focus:font-bold focus:text-ink-950"
-      >
-        Skip to scammer input
-      </a>
+  const elapsedLabel = `${Math.floor(call.elapsedSec / 60)} minutes ${call.elapsedSec % 60} seconds wasted`;
 
-      {/* Call header */}
-      <header className="border-b border-white/10 bg-ink-900/80">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-4 sm:px-6">
-          <div aria-hidden="true" className="relative flex h-14 w-14 items-center justify-center rounded-full bg-ink-800 text-2xl font-black text-saffron-400">
-            ?
-            <span className="live-dot absolute -top-1 -right-1 h-4 w-4 rounded-full bg-alarm-600 ring-4 ring-ink-950" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold tracking-widest text-alarm-600 uppercase">
-              <span className="inline-flex items-center gap-2 rounded-full bg-alarm-600/15 px-3 py-1 text-alarm-600">
-                <span className="live-dot inline-block h-2 w-2 rounded-full bg-alarm-600" />
-                Live · Bouncer is on the call
+  const errors = (
+    <>
+      {[call.error, voiceError].map((msg) =>
+        msg ? (
+          <p
+            key={msg}
+            role="alert"
+            className="mb-3 rounded-[8px] border border-vermilion bg-surface px-3 py-2 text-[0.9375rem] text-ink"
+          >
+            {msg}
+          </p>
+        ) : null,
+      )}
+    </>
+  );
+
+  const micButton = (size: "sm" | "lg") => (
+    <button
+      type="button"
+      onMouseDown={() => void startRecording()}
+      onMouseUp={() => void stopRecording()}
+      onMouseLeave={() => {
+        if (recording) void stopRecording();
+      }}
+      onTouchStart={(e) => {
+        e.preventDefault();
+        void startRecording();
+      }}
+      onTouchEnd={(e) => {
+        e.preventDefault();
+        void stopRecording();
+      }}
+      aria-pressed={recording}
+      aria-label={
+        recording
+          ? "Release to stop recording the scammer's voice"
+          : voiceBusy
+            ? "Listening"
+            : "Hold to talk: record the scammer's voice"
+      }
+      className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-[12px] border font-semibold transition-colors duration-200 ${
+        size === "lg" ? "h-14 w-14" : "h-11 min-w-11"
+      } ${recording ? "min-w-0 border-vermilion bg-vermilion px-3 text-surface" : "border-ink/15 bg-surface text-ink hover:border-ink"}`}
+    >
+      <Icon name="mic" />
+      {recording && size === "sm" && <span className="text-[0.875rem]">Release to send</span>}
+    </button>
+  );
+
+  const inputForm = (size: "sm" | "lg") => (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submitText();
+      }}
+      className="flex items-end gap-2"
+    >
+      <label htmlFor="scammer-line" className="sr-only">
+        Type what the scammer said
+      </label>
+      {size === "sm" ? (
+        <textarea
+          id="scammer-line"
+          rows={2}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Type what the scammer said"
+          className="min-h-11 min-w-0 flex-1 rounded-[12px] border border-ink/15 bg-surface p-3 text-ink placeholder:text-muted"
+        />
+      ) : (
+        <input
+          id="scammer-line"
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Type what the scammer said"
+          className="h-14 min-w-0 flex-1 rounded-[12px] border border-ink/15 bg-surface px-3 text-ink placeholder:text-muted"
+        />
+      )}
+      {micButton(size)}
+      <button
+        type="submit"
+        disabled={busy || !draft.trim()}
+        className={`${btnPrimary} ${size === "lg" ? "h-14" : "h-11 min-h-11 px-4 py-2"}`}
+      >
+        <Icon name="send" />
+        <span className={size === "lg" ? "sr-only" : ""}>Send</span>
+      </button>
+    </form>
+  );
+
+  const wrapup = (
+    <section aria-labelledby="wrapup-heading" className="rounded-[12px] border-2 border-green bg-surface p-5">
+      <h2 id="wrapup-heading" className="font-display text-2xl font-bold text-ink">
+        {phase === "wrapup" ? "Rao ended the call." : "Call ended."}
+      </h2>
+      {result && <p className="mt-2 text-ink">“{result.reply}”</p>}
+      <p className="mt-2 text-muted">The evidence is ready. File it in one tap.</p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <button type="button" onClick={onEndCall} className={btnPrimary}>
+          <Icon name="document" />
+          File the complaint
+        </button>
+        <button type="button" onClick={onHangUp} className={btnSecondary}>
+          Back to home
+        </button>
+      </div>
+    </section>
+  );
+
+  const rehearsal = (
+    <section aria-labelledby="rehearsal-heading" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="rehearsal-heading" className="text-[0.875rem] font-semibold text-muted">
+          Rehearsal mode · no mic, no key
+        </h2>
+        {call.simulateOn && (
+          <button type="button" onClick={call.stopSimulation} className={`${btnSecondary} min-h-11 px-4 py-2`}>
+            Stop auto-play
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {DEMO_SCRIPTS.map((script) => (
+          <button
+            key={script.id}
+            type="button"
+            onClick={() => call.playScriptedDemo(script.id)}
+            aria-pressed={call.simulateOn}
+            className={`${btnSecondary} flex-col items-start gap-0 text-left`}
+          >
+            <span>Play scripted demo: {script.title}</span>
+            <span className="text-[0.8125rem] font-normal text-muted">
+              {script.scammerLines.length} scammer lines · {script.minutes}
+            </span>
+          </button>
+        ))}
+      </div>
+      <div>
+        <button type="button" onClick={onHangUp} className={linkText}>
+          Hang up
+        </button>
+      </div>
+    </section>
+  );
+
+  const timer = (className: string, children: ReactNode) => (
+    <p className={className} role="timer" aria-label={elapsedLabel}>
+      {children}
+    </p>
+  );
+
+  const h1 = (
+    <h1 tabIndex={-1} className="sr-only outline-none">
+      Live call with unknown number
+    </h1>
+  );
+
+  if (desktop) {
+    return (
+      <div className="min-h-dvh bg-paper text-ink">
+        <header className="sticky top-0 z-30 border-b border-ink/15 bg-paper">
+          <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-4 px-6">
+            <div className="flex min-w-0 items-center gap-5">
+              <span className="inline-flex items-center gap-2 rounded-full bg-green px-4 py-2 text-[0.875rem] font-semibold text-surface">
+                <Icon name="shield" className="h-4 w-4" />
+                {thinking ? "Rao is answering…" : "Rao answering"}
               </span>
-            </p>
-            <h1 className="mt-1 truncate font-display text-2xl font-black">
-              Unknown number <span className="text-ink-300">+91 98••• ••210</span>
-            </h1>
+              <span className="inline-flex items-center gap-2 text-ink">
+                <Icon name="clock" className="h-5 w-5" />
+                {timer(
+                  "font-display text-2xl font-bold tabular-nums",
+                  <>
+                    <span className="text-[1rem] font-semibold">Time wasted </span>
+                    {formatElapsed(call.elapsedSec)}
+                  </>,
+                )}
+              </span>
+              <span className="font-mono text-muted">{DEMO_CALLER}</span>
+            </div>
+            <button type="button" onClick={onEndCall} className={btnDanger}>
+              End call and file complaint
+            </button>
           </div>
-          <div className="text-right" aria-label="Time wasted">
-            <p className="text-xs font-bold tracking-widest text-ink-300 uppercase">
-              Scammer's time wasted
-            </p>
-            <p
-              className="font-mono text-4xl font-black text-saffron-400 tabular-nums"
-              role="timer"
-              aria-label={`${Math.floor(call.elapsedSec / 60)} minutes ${call.elapsedSec % 60} seconds wasted`}
-            >
-              {formatElapsed(call.elapsedSec)}
-            </p>
+        </header>
+
+        <main className="mx-auto grid max-w-[1200px] grid-cols-12 gap-6 px-6 pt-10 pb-6">
+          {h1}
+          <div className="col-span-5 flex flex-col gap-6">
+            <section className={`${card} flex flex-col`} aria-labelledby="transcript-heading">
+              <div className="flex items-center justify-between border-b border-ink/15 px-5 py-4">
+                <h2 id="transcript-heading" className="font-display text-xl font-bold">
+                  Live transcript
+                </h2>
+                <span className="font-mono text-[0.875rem] text-muted">{DEMO_CALLER}</span>
+              </div>
+              <div tabIndex={0} role="region" aria-label="Live transcript, scrollable" className="scroll-thin max-h-[560px] min-h-[240px] overflow-y-auto p-5">
+                <Transcript transcript={call.transcript} thinking={thinking} />
+                <div ref={transcriptEndRef} aria-hidden="true" />
+              </div>
+              <div className="rounded-b-[12px] border-t border-ink/15 bg-paper p-4">
+                {finished ? (
+                  wrapup
+                ) : (
+                  <>
+                    {errors}
+                    {inputForm("sm")}
+                  </>
+                )}
+              </div>
+            </section>
+            {!finished && <div className={`${card} p-5`}>{rehearsal}</div>}
           </div>
-        </div>
+          <div className="col-span-7 flex flex-col gap-6">
+            <StageStepper current={result?.stage ?? null} reached={result?.stages ?? []} />
+            <PredictionCard result={result} />
+            <EntityCards entities={entities} />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const { found, missing } = summarizeEvidence(entities);
+  const sheetTitle = entities.length > 0 ? `${entities.length} pieces of evidence` : "No evidence yet";
+
+  return (
+    <div className="min-h-dvh bg-paper text-ink">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-ink/15 bg-paper px-4">
+        <span className="inline-flex items-center gap-2">
+          <Icon name="clock" className="h-5 w-5" />
+          {timer(
+            "font-mono text-lg font-semibold tabular-nums",
+            <>
+              {formatElapsed(call.elapsedSec)} <span className="font-sans text-[0.875rem] font-normal">wasted</span>
+            </>,
+          )}
+        </span>
+        <button type="button" onClick={onEndCall} className={btnDanger}>
+          End call
+        </button>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[1.2fr_1fr]">
-        {/* Left: transcript + input */}
-        <div className="flex min-h-[60vh] flex-col gap-4">
+      <main className="pb-[260px]">
+        {h1}
+        <div className="sticky top-14 z-20">
+          <StageStepper
+            variant="strip"
+            current={result?.stage ?? null}
+            reached={result?.stages ?? []}
+          />
+        </div>
+        <div className="px-4 pt-4">
+          <PredictionCard result={result} compact />
+        </div>
+        <div className="px-4 py-4">
           <Transcript transcript={call.transcript} thinking={thinking} />
           <div ref={transcriptEndRef} aria-hidden="true" />
+        </div>
+        {!finished && <div className="px-4 pb-4">{rehearsal}</div>}
+      </main>
 
-          {phase === "wrapup" || phase === "ended" ? (
-            <section
-              aria-labelledby="wrapup-heading"
-              className="rounded-2xl border-2 border-leaf-600 bg-leaf-600/10 p-5"
-            >
-              <h2 id="wrapup-heading" className="font-display text-2xl font-black text-white">
-                {phase === "wrapup" ? "Gotcha. Rao ended the call." : "Call ended."}
-              </h2>
-              <p className="mt-2 text-ink-300">
-                {result ? (
-                  <>“{result.reply}” The evidence is on the right — file it in one tap.</>
-                ) : (
-                  <>No scammer lines were recorded. You can still run a scripted demo.</>
-                )}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={onEndCall}
-                  className="min-h-[3rem] rounded-xl bg-saffron-500 px-6 py-3 text-lg font-black text-ink-950 transition hover:bg-saffron-400"
+      <div className="fixed inset-x-0 bottom-0 z-30">
+        <section
+          aria-label="Evidence"
+          className="rounded-t-[16px] border-t border-ink/15 bg-surface shadow-raised"
+        >
+          <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 rounded-full bg-ink/15" />
+          <button
+            type="button"
+            aria-expanded={sheetOpen}
+            onClick={() => setSheetOpen((v) => !v)}
+            className="flex min-h-11 w-full items-center justify-between px-4 text-left"
+          >
+            <span className="font-semibold">
+              {sheetTitle}
+              {entities.length > 0 && (
+                <span className="ml-2 hidden text-[0.8125rem] font-normal text-muted min-[420px]:inline">
+                  {found} of {KEY_KINDS.length} key clues
+                </span>
+              )}
+            </span>
+            <span className="text-[0.875rem] font-semibold text-green">
+              {sheetOpen ? "Collapse" : "Expand"}
+            </span>
+          </button>
+          {sheetOpen ? (
+            <div tabIndex={0} role="region" aria-label="Evidence list, scrollable" className="scroll-thin max-h-[50vh] overflow-y-auto px-4 pb-3">
+              <ul>
+              {entities.map((e) => (
+                <li
+                  key={`${e.kind}-${e.value}`}
+                  className="flex items-baseline justify-between gap-4 border-t border-ink/15 py-2"
                 >
-                  End call &amp; file complaint
-                </button>
-                <button
-                  type="button"
-                  onClick={onHangUp}
-                  className="min-h-[3rem] rounded-xl border border-white/25 px-6 py-3 text-lg font-bold text-white transition hover:bg-white/10"
+                  <span className="text-[0.875rem] text-muted">{ENTITY_LABELS[e.kind]}</span>
+                  <span className="font-mono text-[0.9375rem] break-all text-right">{e.value}</span>
+                </li>
+              ))}
+              {missing.map((kind) => (
+                <li
+                  key={`missing-${kind}`}
+                  className="mt-2 flex items-baseline justify-between gap-4 rounded-[8px] border border-dashed border-ink/25 px-3 py-2"
                 >
-                  Back to home
-                </button>
-              </div>
-            </section>
+                  <span className="text-[0.875rem] text-muted">{ENTITY_LABELS[kind]}</span>
+                  <span className="text-[0.875rem] text-muted">Waiting for caller…</span>
+                </li>
+              ))}
+              </ul>
+            </div>
           ) : (
-            <section aria-labelledby="scammer-input" className="rounded-2xl border border-white/10 bg-ink-900 p-4 sm:p-5">
-              <h2 id="scammer-input" className="mb-1 text-lg font-black">
-                Type what the scammer said
-              </h2>
-              <p className="mb-3 text-[0.95rem] text-ink-300">
-                You play the scammer. Bouncer answers as Rao. No microphone needed.
-              </p>
-              {call.error && (
-                <p role="alert" className="mb-3 rounded-lg bg-alarm-600/20 px-3 py-2 text-alarm-600">
-                  {call.error}
-                </p>
-              )}
-              {voiceError && (
-                <p role="alert" className="mb-3 rounded-lg bg-alarm-600/20 px-3 py-2 text-alarm-600">
-                  {voiceError}
-                </p>
-              )}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submitText();
-                }}
-                className="flex flex-col gap-3"
-              >
-                <label htmlFor="scammer-line" className="sr-only">
-                  The scammer's line
-                </label>
-                <textarea
-                  id="scammer-line"
-                  rows={2}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  placeholder="e.g. This is CBI Mumbai. A parcel in your name has drugs."
-                  className="min-h-[3.5rem] w-full rounded-xl border border-white/20 bg-black/40 p-3 text-lg text-white placeholder:text-ink-500"
-                />
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="submit"
-                    disabled={busy || !draft.trim()}
-                    className="min-h-[3rem] flex-1 rounded-xl bg-saffron-500 px-6 py-3 text-lg font-black text-ink-950 transition hover:bg-saffron-400 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {thinking ? "Rao is answering…" : "Send as scammer"}
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={() => void startRecording()}
-                    onMouseUp={() => void stopRecording()}
-                    onMouseLeave={() => {
-                      if (recording) void stopRecording();
-                    }}
-                    onTouchStart={(e) => {
-                      e.preventDefault();
-                      void startRecording();
-                    }}
-                    onTouchEnd={(e) => {
-                      e.preventDefault();
-                      void stopRecording();
-                    }}
-                    aria-pressed={recording}
-                    aria-label={
-                      recording
-                        ? "Release to stop recording the scammer's voice"
-                        : "Hold to talk: record the scammer's voice"
-                    }
-                    className={[
-                      "min-h-[3rem] min-w-[3rem] rounded-xl border-2 px-5 py-3 text-lg font-black transition",
-                      recording
-                        ? "border-alarm-600 bg-alarm-600 text-white"
-                        : "border-saffron-500 text-saffron-400 hover:bg-saffron-500/10",
-                    ].join(" ")}
-                  >
-                    {recording
-                      ? "● Release to send"
-                      : call.voiceState === "transcribing" || call.voiceState === "speech"
-                        ? "Listening…"
-                        : "Hold to talk"}
-                  </button>
-                </div>
-              </form>
-
-              {/* Simulate mode */}
-              <div className="mt-4 border-t border-white/10 pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold tracking-widest text-ink-300 uppercase">
-                    Rehearsal mode · no mic, no key
-                  </h3>
-                  {call.simulateOn && (
-                    <button
-                      type="button"
-                      onClick={call.stopSimulation}
-                      className="min-h-[2.75rem] rounded-lg border border-white/25 px-4 py-2 text-sm font-bold hover:bg-white/10"
-                    >
-                      Stop auto-play
-                    </button>
-                  )}
-                </div>
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {DEMO_SCRIPTS.map((script) => (
-                    <button
-                      key={script.id}
-                      type="button"
-                      onClick={() => call.playScriptedDemo(script.id)}
-                      aria-pressed={call.simulateOn}
-                      className="min-h-[3rem] rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-left transition hover:border-saffron-500/60 hover:bg-saffron-500/10"
-                    >
-                      <span className="block font-bold text-white">
-                        Play scripted demo: {script.title}
-                      </span>
-                      <span className="block text-sm text-ink-300">
-                        {script.scammerLines.length} scammer lines · {script.minutes}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+            entities.length > 0 && (
+              <div tabIndex={0} role="region" aria-label="Evidence chips, scrollable" className="scroll-thin overflow-x-auto px-4 pb-3">
+                <ul className="flex gap-2">
+                {entities.map((e) => (
+                  <li key={`${e.kind}-${e.value}`} className="shrink-0">
+                    <EvidenceChip>{e.value}</EvidenceChip>
+                  </li>
+                ))}
+                </ul>
               </div>
-
-              <div className="mt-4 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={onEndCall}
-                  className="min-h-[3rem] rounded-xl border border-white/25 px-6 py-3 text-lg font-bold text-white transition hover:bg-white/10"
-                >
-                  End call &amp; file complaint
-                </button>
-                <button
-                  type="button"
-                  onClick={onHangUp}
-                  className="min-h-[3rem] rounded-xl px-4 py-3 font-bold text-ink-300 transition hover:text-white"
-                >
-                  Hang up
-                </button>
-              </div>
-            </section>
+            )
+          )}
+        </section>
+        <div className="pb-safe border-t border-ink/15 bg-paper px-4 pt-3">
+          {finished ? (
+            wrapup
+          ) : (
+            <>
+              {errors}
+              {inputForm("lg")}
+            </>
           )}
         </div>
-
-        {/* Right: dashboard rail */}
-        <div className="flex flex-col gap-5">
-          <StageStepper current={result?.stage ?? null} reached={result?.stages ?? []} />
-          <PredictionCard result={result} />
-          <EntityCards entities={result?.entities ?? []} />
-          <section
-            aria-label="Call status"
-            className="rounded-2xl border border-white/10 bg-ink-900 p-5 text-[0.95rem] text-ink-300"
-          >
-            <p>
-              Caller hears <strong className="text-white">Rao, 68</strong>, a hard-of-hearing
-              retired teacher. The caller never speaks to you.
-            </p>
-            <p className="mt-2">
-              {result
-                ? `This matches a known scam pattern (${result.archetype.replace(/_/g, " ")}).`
-                : "No known pattern yet — still be careful."}{" "}
-              Bouncer records every word as evidence.
-            </p>
-          </section>
-        </div>
-      </main>
+      </div>
     </div>
   );
 }

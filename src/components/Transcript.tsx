@@ -5,55 +5,48 @@ interface Props {
   thinking: boolean;
 }
 
-/** Live transcript. aria-live polite so screen readers announce new turns. */
 export function Transcript({ transcript, thinking }: Props) {
   return (
-    <section aria-labelledby="transcript-heading" className="flex min-h-0 flex-1 flex-col">
-      <h2
-        id="transcript-heading"
-        className="mb-3 text-sm font-bold tracking-[0.18em] text-ink-300 uppercase"
-      >
-        Live transcript
-      </h2>
-      <div
-        aria-live="polite"
-        aria-atomic="false"
-        className="transcript-scroll min-h-[16rem] flex-1 space-y-4 overflow-y-auto rounded-2xl border border-white/10 bg-black/30 p-4 sm:p-5"
-      >
-        {transcript.length === 0 && (
-          <p className="text-ink-300">Waiting for the caller…</p>
-        )}
-        {transcript.map((turn, i) => (
-          <div key={`${turn.at}-${i}`} className="rise">
-            {turn.speaker === "scammer" ? (
-              <figure className="max-w-[92%] rounded-xl rounded-tl-sm border-l-4 border-saffron-500 bg-white/5 p-4">
-                <figcaption className="mb-1 text-xs font-bold tracking-widest text-saffron-400 uppercase">
-                  Caller
-                </figcaption>
-                <blockquote className="text-[1.05rem] leading-relaxed text-white">
-                  “{turn.text}”
-                </blockquote>
-              </figure>
-            ) : (
-              <div className="ml-auto max-w-[92%] rounded-xl rounded-tr-sm bg-saffron-500 p-4 text-ink-950">
-                <p className="mb-1 text-xs font-bold tracking-widest uppercase opacity-70">
-                  Rao · Bouncer
+    <div aria-live="polite" aria-relevant="additions" className="flex flex-col gap-3">
+      {transcript.length === 0 && !thinking ? (
+        <p className="py-6 text-center text-muted">Waiting for the caller…</p>
+      ) : (
+        <ol className="flex flex-col gap-3">
+          {transcript.map((turn, i) => {
+            const caller = turn.speaker === "scammer";
+            return (
+              <li
+                key={`${turn.at}-${i}`}
+                className={`flex flex-col gap-1 ${caller ? "items-start" : "items-end"}`}
+              >
+                <span
+                  className={`text-[0.8125rem] font-semibold ${caller ? "text-ember" : "text-green"}`}
+                >
+                  {caller ? "Caller" : "Rao"}
+                </span>
+                <p
+                  className={`max-w-[92%] rounded-[12px] border border-ink/15 px-4 py-3 text-[1.0625rem] leading-snug ${
+                    caller ? "bg-paper text-ember" : "bg-surface text-ink"
+                  }`}
+                >
+                  {caller ? `“${turn.text}”` : turn.text}
                 </p>
-                <p className="text-[1.05rem] leading-relaxed font-medium">{turn.text}</p>
-              </div>
-            )}
-          </div>
-        ))}
-        {thinking && (
-          <p className="thinking-dots flex items-center gap-2 text-ink-300" role="presentation">
-            <span aria-hidden="true">Rao is thinking</span>
-            <span aria-hidden="true">.</span>
-            <span aria-hidden="true">.</span>
-            <span aria-hidden="true">.</span>
-            <span className="sr-only">Rao is thinking…</span>
-          </p>
-        )}
-      </div>
-    </section>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {thinking && (
+        <div className="flex items-center gap-2 text-muted" role="presentation">
+          <span aria-hidden="true" className="anim-thinking inline-flex gap-1">
+            <span className="h-2 w-2 rounded-full bg-green" />
+            <span className="h-2 w-2 rounded-full bg-green" />
+            <span className="h-2 w-2 rounded-full bg-green" />
+          </span>
+          <span className="text-[0.9375rem]">Rao is thinking</span>
+          <span className="sr-only">Rao is thinking of a reply.</span>
+        </div>
+      )}
+    </div>
   );
 }

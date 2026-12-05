@@ -488,7 +488,19 @@ export function analyze(transcript: Turn[], opts?: { startedAt?: number; now?: n
     if (turn.speaker === "rao" && /\b\d{4,6}\b/.test(turn.text)) fakeOtps++;
   }
   const otpTrap = otpAsk && fakeOtps >= 2;
-  const shouldEnd = (stage === "payment" && entities.length >= 3) || turnsUp || timeUp || otpTrap;
+  const EVIDENCE_KINDS: ReadonlySet<string> = new Set([
+    "case_id",
+    "upi",
+    "account",
+    "amount",
+    "callback",
+  ]);
+  const evidenceKinds = new Set(
+    entities.filter((e) => EVIDENCE_KINDS.has(e.kind)).map((e) => e.kind),
+  );
+  const hasPaymentRail = evidenceKinds.has("upi") || evidenceKinds.has("account");
+  const paymentReady = stage === "payment" && evidenceKinds.size >= 3 && hasPaymentRail;
+  const shouldEnd = paymentReady || turnsUp || timeUp || otpTrap;
 
   return { stage, stages, archetype, confidence, prediction, entities, shouldEnd };
 }

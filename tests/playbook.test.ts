@@ -101,4 +101,19 @@ describe("playbook stages (A1 script)", () => {
     const a = analyze(convo("Hi, your pizza is delivered."));
     expect(a.archetype).toBe("unknown");
   });
+
+  it("ends the full digital-arrest run only after the UPI is captured", () => {
+    const analyses = A1.map((_, i) =>
+      analyze(convo(...A1.slice(0, i + 1)), { now: T0 + i * 60_000 }),
+    );
+    // No prefix before the UPI line (index 4) may end the call.
+    for (let i = 0; i < 4; i += 1) {
+      expect(analyses[i]?.shouldEnd).toBe(false);
+    }
+    const last = analyses[analyses.length - 1];
+    expect(last?.shouldEnd).toBe(true);
+    expect(last?.entities).toContainEqual(
+      expect.objectContaining({ kind: "upi", value: "cbi.safe@ybl" }),
+    );
+  });
 });

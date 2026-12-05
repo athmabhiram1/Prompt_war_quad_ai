@@ -1,6 +1,7 @@
-import { useCallback, useEffect, type ReactNode, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CallScreen } from "./components/CallScreen";
 import { ComplaintView } from "./components/ComplaintView";
+import { IncomingCall } from "./components/IncomingCall";
 import { Landing } from "./components/Landing";
 import { Receipt } from "./components/Receipt";
 import { useCall } from "./hooks/useCall";
@@ -8,40 +9,52 @@ import { filePacket, type FileAck } from "./lib/api";
 import { buildComplaintPacket } from "./lib/complaint";
 import type { Complaint } from "./lib/types";
 
-type View = "landing" | "call" | "complaint" | "receipt";
+type View = "landing" | "incoming" | "call" | "complaint" | "receipt";
+
+/** Length of the "encrypting → generating → submitting" beat before the receipt. */
+const FILING_BEAT_MS = 1500;
 
 export default function App() {
   const [view, setView] = useState<View>("landing");
   const [shieldOn, setShieldOn] = useState(true);
-  const [pendingScript, setPendingScript] = useState<string | null>(null);
+  const [scriptId, setScriptId] = useState<string | null>(null);
   const [packet, setPacket] = useState<Complaint | null>(null);
   const [ack, setAck] = useState<FileAck | null>(null);
   const [filing, setFiling] = useState(false);
-
   const call = useCall();
 
-  const startCall = useCallback(
-    (scriptId?: string) => {
+  // Each screen is a fresh page for keyboard and screen-reader users.
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    window.scrollTo({ top: 0 });
+    document.querySelector<HTMLElement>("main h1, h1")?.focus({ preventScroll: true });
+  }, [view]);
+
+  const ring = useCallback(
+    (id?: string) => {
       call.reset();
       setPacket(null);
       setAck(null);
-      setPendingScript(scriptId ?? null);
-      setView("call");
+      setScriptId(id ?? null);
+      setView("incoming");
     },
     [call],
   );
 
-  // Auto-answer once the call screen mounts with a chosen script.
-  const handleCallReady = useCallback(() => {
-    if (pendingScript) {
-      call.answer(pendingScript);
-      setPendingScript(null);
-    } else if (call.phase === "ringing" && call.transcript.length === 0) {
-      call.answer();
-    }
-  }, [call, pendingScript]);
+  const answer = useCallback(
+    (typeInstead: boolean) => {
+      // "Type what the scammer said" answers without auto-playing the script.
+      call.answer(typeInstead ? undefined : (scriptId ?? undefined));
+      setView("call");
+    },
+    [call, scriptId],
+  );
 
-  const handleEndCall = useCallback(async () => {
+  const endCall = useCallback(async () => {
     call.endCall();
     const built = await buildComplaintPacket(call.transcript, {
       startedAt: call.startedAt ?? undefined,
@@ -51,70 +64,58 @@ export default function App() {
     setView("complaint");
   }, [call]);
 
-  const handleFile = useCallback(async () => {
-    if (!packet || filing) return;
-    setFiling(true);
-    try {
-      // 1.5 s beat: encrypting → generating → submitting.
-      await new Promise((r) => window.setTimeout(r, 1500));
-      const filed = { ...packet, status: "filed_demo" as const, ack: packet.id };
-      const result = await filePacket(filed);
-      setPacket({ ...filed, status: "filed_demo" });
-      setAck(result);
-      setView("receipt");
-    } finally {
-      setFiling(false);
-    }
-  }, [packet, filing]);
+  const file = useCallback(
+    async (reviewed: Complaint) => {
+      if (filing) return;
+      setFiling(true);
+      try {
+        await new Promise((resolve) => window.setTimeout(resolve, FILING_BEAT_MS));
+        const filed: Complaint = { ...reviewed, status: "filed_demo", ack: reviewed.id };
+        setAck(await filePacket(filed));
+        setPacket(filed);
+        setView("receipt");
+      } finally {
+        setFiling(false);
+      }
+    },
+    [filing],
+  );
 
   const restart = useCallback(() => {
     call.reset();
     setPacket(null);
     setAck(null);
+    setScriptId(null);
     setView("landing");
   }, [call]);
 
-  if (view === "call") {
-    return (
-      <CallReady onReady={handleCallReady}>
-        <CallScreen
-          call={call}
-          onEndCall={() => void handleEndCall()}
-          onHangUp={restart}
+  switch (view) {
+    case "incoming":
+      return (
+        <IncomingCall
+          onAnswer={() => answer(false)}
+          onType={() => answer(true)}
+          onDecline={restart}
         />
-      </CallReady>
-    );
+      );
+    case "call":
+      return <CallScreen call={call} onEndCall={() => void endCall()} onHangUp={restart} />;
+    case "complaint":
+      if (!packet) break;
+      return (
+        <ComplaintView
+          packet={packet}
+          filing={filing}
+          onFile={(reviewed) => void file(reviewed)}
+          onBack={() => setView("call")}
+        />
+      );
+    case "receipt":
+      if (!packet || !ack) break;
+      return <Receipt packet={packet} ack={ack} onRestart={restart} />;
+    case "landing":
+      break;
   }
 
-  if (view === "complaint" && packet) {
-    return (
-      <ComplaintView
-        packet={packet}
-        filing={filing}
-        onFile={() => void handleFile()}
-        onBack={() => setView("call")}
-      />
-    );
-  }
-
-  if (view === "receipt" && packet && ack) {
-    return <Receipt packet={packet} ack={ack} onRestart={restart} />;
-  }
-
-  return (
-    <Landing
-      shieldOn={shieldOn}
-      onToggleShield={() => setShieldOn((v) => !v)}
-      onAnswer={(scriptId) => startCall(scriptId)}
-    />
-  );
-}
-
-/** Runs onReady once when the call screen first mounts. */
-function CallReady({ children, onReady }: { children: ReactNode; onReady: () => void }) {
-  useEffect(() => {
-    onReady();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return <>{children}</>;
+  return <Landing shieldOn={shieldOn} onToggleShield={setShieldOn} onAnswer={ring} />;
 }

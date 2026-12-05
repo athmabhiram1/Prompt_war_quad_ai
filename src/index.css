@@ -1,149 +1,218 @@
 @import "tailwindcss";
 
+/*
+ * Bouncer design tokens (Stitch "calm public notice" system).
+ * Paper and ink carry the page; green is the only action colour; vermilion is
+ * reserved for the scammer and scam-stage markers; ochre marks evidence only.
+ */
 @theme {
-  --font-display: "Fraunces", "Georgia", serif;
-  --font-sans: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Public Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
 
-  --color-ink-950: #0a0f1c;
-  --color-ink-900: #101828;
-  --color-ink-800: #1a2436;
-  --color-ink-700: #2a3548;
-  --color-ink-500: #5b6b82;
-  --color-ink-300: #b9c4d4;
+  --color-paper: #f6f1e7;
+  --color-surface: #fffdf8;
+  --color-ink: #14181f;
+  --color-muted: #4a5060;
+  --color-green: #0f5c4d;
+  --color-green-hover: #0b4a3e;
+  --color-vermilion: #c8381e;
+  /* Deep red for caller text on cream: ~8:1 contrast. */
+  --color-ember: #8f2a10;
+  --color-ochre: #e0a526;
+  --color-night: #101418;
+  --color-on-night: #ede8dc;
 
-  --color-cream-50: #fffdf7;
-  --color-cream-100: #fff7ea;
-  --color-cream-200: #fdeed3;
-  --color-cream-300: #f8dfb4;
+  --radius-card: 12px;
+  --shadow-card: 0 2px 8px rgb(20 24 31 / 0.06);
+  --shadow-raised: 0 8px 24px rgb(20 24 31 / 0.12);
 
-  --color-saffron-400: #ffb020;
-  --color-saffron-500: #f5910a;
-  --color-saffron-600: #d97706;
-  --color-saffron-700: #b45309;
-
-  --color-leaf-600: #15803d;
-  --color-leaf-700: #166534;
-
-  --color-alarm-600: #b91c1c;
-  --color-alarm-700: #991b1b;
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
+/* Base styles live in the base layer so Tailwind utilities can override them. */
+@layer base {
 html {
   font-size: 18px;
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
+  margin: 0;
   font-family: var(--font-sans);
-  background: var(--color-cream-50);
-  color: var(--color-ink-950);
+  line-height: 1.6;
+  background: var(--color-paper);
+  color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
 }
 
-/* Visible focus for keyboard users — saffron ring, 3px. */
-:where(a, button, input, textarea, select, [tabindex]):focus-visible {
-  outline: 3px solid var(--color-saffron-500);
-  outline-offset: 3px;
-  border-radius: 6px;
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/*
+ * One focus style everywhere: 3px green ring with a paper gap. Headings that
+ * receive programmatic focus on screen change (tabindex="-1") are excluded.
+ */
+:where(a, button, input, textarea, select, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 3px solid var(--color-green);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+[tabindex="-1"]:focus {
+  outline: none;
 }
 
 ::selection {
-  background: var(--color-saffron-400);
-  color: var(--color-ink-950);
+  background: rgb(224 165 38 / 0.35);
+  color: var(--color-ink);
+}
 }
 
-/* Live pulse dot. Static when the user prefers reduced motion. */
-@keyframes bouncer-pulse {
+/* ---------- Motion ---------- */
+
+@keyframes calm-ring {
   0%,
   100% {
     transform: scale(1);
-    opacity: 1;
+    opacity: 0.5;
   }
   50% {
-    transform: scale(1.35);
-    opacity: 0.65;
+    transform: scale(1.18);
+    opacity: 0.12;
   }
 }
 
-.live-dot {
-  animation: bouncer-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes bouncer-rise {
+@keyframes stamp-in {
   from {
+    transform: scale(1.06);
     opacity: 0;
-    transform: translateY(14px);
   }
   to {
+    transform: scale(1);
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
-.rise {
-  animation: bouncer-rise 0.5s ease-out both;
+@keyframes rise-in {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
-@keyframes bouncer-thinking {
+@keyframes wave-bar {
   0%,
   100% {
-    opacity: 0.35;
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes thinking {
+  0%,
+  100% {
+    opacity: 0.3;
   }
   50% {
     opacity: 1;
   }
 }
 
-.thinking-dots span {
-  animation: bouncer-thinking 1.2s ease-in-out infinite;
+.anim-ring {
+  animation: calm-ring 2.4s var(--ease-out-soft) infinite;
 }
-.thinking-dots span:nth-child(2) {
+.anim-stamp {
+  animation: stamp-in 200ms var(--ease-out-soft) both;
+}
+.anim-rise {
+  animation: rise-in 320ms var(--ease-out-soft) both;
+}
+.anim-wave {
+  transform-origin: center;
+  animation: wave-bar 0.9s ease-in-out infinite;
+}
+.anim-thinking > span {
+  animation: thinking 1.2s ease-in-out infinite;
+}
+.anim-thinking > span:nth-child(2) {
   animation-delay: 0.2s;
 }
-.thinking-dots span:nth-child(3) {
+.anim-thinking > span:nth-child(3) {
   animation-delay: 0.4s;
+}
+
+/* A paused container freezes every animation inside it. */
+.is-paused,
+.is-paused * {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .live-dot,
-  .rise,
-  .thinking-dots span {
-    animation: none;
-  }
-  * {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
 
-/* Thin styled scrollbars for the transcript column. */
-.transcript-scroll {
+/* Thin scrollbars for the transcript and horizontal chip rows. */
+.scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-saffron-500) transparent;
+  scrollbar-color: rgb(20 24 31 / 0.25) transparent;
 }
 
-/* Print: the complaint packet is the document. Nothing else prints. */
+/* Bottom bars sit above the iOS home indicator. */
+.pb-safe {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+/* ---------- Print: the packet or receipt is the document ---------- */
 @media print {
+  html {
+    font-size: 11pt;
+  }
   body {
     background: #fff;
-    font-size: 12pt;
   }
   .no-print {
     display: none !important;
   }
-  .print-only-block {
+  .print-sheet {
+    box-shadow: none !important;
+    border: 1px solid #14181f !important;
+    background: #fff !important;
+  }
+  details > summary {
+    list-style: none;
+  }
+  details:not([open]) > :not(summary) {
     display: block !important;
   }
-  .print-area {
-    box-shadow: none !important;
-    border: none !important;
-    background: #fff !important;
-    color: #000 !important;
-  }
   a {
-    text-decoration: none;
     color: #000;
+    text-decoration: none;
   }
 }
