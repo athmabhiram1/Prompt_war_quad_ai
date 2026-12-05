@@ -9,3 +9,4 @@ coverage
 .DS_Store
 
 .slim/deepwork/
+.vercel

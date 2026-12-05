@@ -34,7 +34,10 @@ async function sendWebResponse(res: ServerResponse, response: Response): Promise
   res.end(Buffer.from(await response.arrayBuffer()));
 }
 
-/** Serves the Vercel `api/*.ts` fetch handlers from the Vite dev server, so `npm run dev` needs no Vercel CLI. */
+/** Serves the Vercel `api/*.ts` handlers from the Vite dev server, so `npm run dev` needs no Vercel CLI. */
+type ApiHandlerFn = (request: Request) => Promise<Response>;
+type ApiModuleShape = ApiHandlerFn | { fetch: ApiHandlerFn };
+
 function localApi(): Plugin {
   return {
     name: "bouncer-local-api",
@@ -44,12 +47,22 @@ function localApi(): Plugin {
         if (!entry) return next();
         try {
           const mod = (await server.ssrLoadModule(entry)) as {
-            default:
-              | ((request: Request) => Promise<Response>)
-              | { fetch: (request: Request) => Promise<Response> };
+            default?: ApiModuleShape;
+            [method: string]: ApiModuleShape | undefined;
           };
-          const fn =
-            typeof mod.default === "function" ? mod.default : mod.default.fetch;
+          const method = (req.method ?? "GET").toUpperCase();
+          const candidate = mod[method];
+          const target =
+            typeof mod.default === "function"
+              ? mod.default
+              : (candidate ?? mod.default);
+          const fn: ApiHandlerFn | undefined =
+            typeof target === "function" ? target : target?.fetch;
+          if (!fn) {
+            res.statusCode = 500;
+            res.end();
+            return;
+          }
           await sendWebResponse(res, await fn(await toWebRequest(req)));
         } catch (error) {
           server.config.logger.error(`[local-api] ${String(error)}`);
